@@ -1,5 +1,9 @@
 /*
- * Pulso — cliente Twitch para Android TV.
+ * Roxinha.TV — cliente Twitch não oficial para Android TV e celular.
+ *
+ * Versão modificada (2026) do pulso.tv — https://github.com/beetim/pulso-tv
+ * Mudanças: rolagem do chat, layout para celular com janela flutuante,
+ * chat de tamanho mínimo, nome, ícones e cores.
  *
  * Créditos
  * ========

@@ -62,11 +62,11 @@ import com.pulso.tv.model.ui.Stream
  * measured value is halved into dp/sp.
  */
 object Pulso {
-    // pulso.tv brand: yellow = action and selection, cobalt = information (avatars),
+    // Roxinha.TV palette ("Yellow" and "Cobalt" are now two purples): action and selection, avatars,
     // red = "ao vivo" only. White belongs to the focus ring alone.
-    val Yellow = Color(0xFFFFC800)
-    val YellowPressed = Color(0xFFD9A700)
-    val Cobalt = Color(0xFF3D6BFF)
+    val Yellow = Color(0xFFA970FF)
+    val YellowPressed = Color(0xFF8B4FE0)
+    val Cobalt = Color(0xFF6441A5)
     val Background = Color(0xFF0E0E10)
     val Surface = Color(0xFF18181B)
     val SurfaceRaised = Color(0xFF26262C)
@@ -77,12 +77,12 @@ object Pulso {
     val FocusRing = Color(0xFFFFFFFF)
 
     object Dp {
-        val safeH = 48.dp
-        val safeV = 27.dp
+        val safeH get() = if (PulsoForm.touch) 14.dp else 48.dp
+        val safeV get() = if (PulsoForm.touch) 12.dp else 27.dp
         val headerHeight = 86.dp
-        val cardWidth = 272.dp
-        val cardHeight = 229.dp
-        val thumbHeight = 153.dp
+        val cardWidth get() = if (PulsoForm.touch) 160.dp else 272.dp
+        val cardHeight get() = if (PulsoForm.touch) 166.dp else 229.dp
+        val thumbHeight get() = if (PulsoForm.touch) 90.dp else 153.dp
         val gap = 24.dp
         val cardRadius = 8.dp
         val ringWidth = 3.dp
@@ -198,11 +198,12 @@ fun PulsoHome(
             )
             Column(
                 Modifier
-                    .fillMaxSize()
+                    .weight(1f)
+                    .fillMaxWidth()
                     .focusGroup()
                     .focusRestorer()
                     .verticalScroll(rememberScrollState())
-                    .padding(bottom = 80.dp)
+                    .padding(bottom = if (PulsoForm.touch) 16.dp else 80.dp)
             ) {
                 if (!loggedIn && shelves.isNotEmpty()) {
                     LoginShelf(onLogin)
@@ -217,6 +218,14 @@ fun PulsoHome(
                     )
                 }
             }
+            if (PulsoForm.touch) {
+                PhoneNavBar(
+                    onHome = { onRetry() },
+                    onSearch = onSearch,
+                    onFollowed = { if (loggedIn) onFollowedChannels() else onLogin() },
+                    onProfile = { profileOpen = true },
+                )
+            }
         }
 
         when {
@@ -225,7 +234,7 @@ fun PulsoHome(
             shelves.isEmpty() -> CenterMessage("Sem transmissões ao vivo", Modifier.align(Alignment.Center))
         }
 
-        Box(
+        if (!PulsoForm.touch) Box(
             Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
@@ -233,7 +242,7 @@ fun PulsoHome(
                 .background(Brush.verticalGradient(listOf(Color.Transparent, Pulso.Background)))
         )
 
-        HintPill(
+        if (!PulsoForm.touch) HintPill(
             text = "Assistir ao canal",
             modifier = Modifier
                 .align(Alignment.BottomEnd)
@@ -350,7 +359,7 @@ private fun ExitCard(onStay: () -> Unit, onExit: () -> Unit) {
                 .padding(horizontal = 32.dp, vertical = 27.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Sair do pulso.tv?", color = Pulso.TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text("Sair do Roxinha.TV?", color = Pulso.TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text("Você voltará para a tela inicial da TV.", color = Pulso.TextSecondary, fontSize = 14.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 8.dp)) {
                 PulsoPill("Continuar", primary = true, height = 40.dp, requester = stay, onClick = onStay)
@@ -389,6 +398,7 @@ private fun ProfilePanel(
                 .fillMaxHeight()
                 .background(Pulso.Surface)
                 .pointerInput(Unit) { detectTapGestures { } }
+                .then(if (PulsoForm.touch) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                 .padding(horizontal = 24.dp, vertical = 27.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -450,6 +460,10 @@ private fun ProfileFooter() {
             color = Pulso.TextSecondary, fontSize = 12.sp,
             modifier = Modifier.padding(top = 6.dp),
         )
+        Text(
+            "pulso.tv + Xtra · AGPL-3.0", color = Pulso.TextSecondary, fontSize = 11.sp,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center, translate = false,
+        )
     }
     val pending = PulsoUpdater.pending
     val status = when {
@@ -499,6 +513,21 @@ private fun Header(
     langPill: FocusRequester? = null,
     userPill: FocusRequester? = null,
 ) {
+    if (PulsoForm.touch) {
+        // search, following and profile live in the bottom bar
+        Row(
+            Modifier.fillMaxWidth().background(Pulso.Background).padding(horizontal = Pulso.Dp.safeH, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            PulsoLogo(markSize = 28.dp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (updateVersion != null) NavPill("Atualizar v$updateVersion", requester = updatePill, onClick = onUpdate)
+                NavPill(PulsoLang.label, requester = langPill, translate = false, onClick = onLanguage)
+            }
+        }
+        return
+    }
     Row(
         Modifier
             .fillMaxWidth()
@@ -571,7 +600,21 @@ private fun ShelfRow(
         val videos = remember(shelf) { shelf.videos.distinctBy { it.video.id ?: Any() } }
         val games = remember(shelf) { shelf.games.distinctBy { it.id ?: Any() } }
         val streams = remember(shelf) { shelf.streams.distinctBy { it.id ?: Any() } }
-        LazyRow(
+        if (isPhonePortrait() && (streams.isNotEmpty() || videos.isNotEmpty())) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                streams.forEach { s -> StreamCard(stream = s, focusRequester = null, onClick = { onOpen(s) }) }
+                videos.forEach { r ->
+                    PulsoCard(
+                        thumb = r.video.thumbnail,
+                        title = r.video.title.orEmpty(),
+                        subtitle = (r.video.channelName ?: r.video.channelLogin).orEmpty() + " · " +
+                            durationText((r.positionMs / 1000).toInt()) + " / " + durationText(r.video.durationSeconds),
+                        translateSubtitle = false,
+                        onClick = { onOpenVideo(r.video) },
+                    )
+                }
+            }
+        } else LazyRow(
             modifier = Modifier.focusRestorer(),
             horizontalArrangement = Arrangement.spacedBy(Pulso.Dp.gap),
         ) {
@@ -663,6 +706,17 @@ private fun StreamCard(
     focusRequester: FocusRequester?,
     onClick: () -> Unit,
 ) {
+    if (isPhonePortrait()) {
+        PhoneCardRow(
+            thumb = stream.thumbnail,
+            title = stream.channelName ?: stream.channelLogin.orEmpty(),
+            subtitle = listOfNotNull(stream.title, stream.gameName).joinToString("\n"),
+            badge = formatViewers(stream.viewerCount ?: 0),
+            translateSubtitle = false,
+            onClick = onClick,
+        )
+        return
+    }
     var focused by remember { mutableIntStateOf(0) }
     val latestClick by rememberUpdatedState(onClick)
     val outerShape = RoundedCornerShape(Pulso.Dp.cardRadius + 5.dp)

@@ -60,6 +60,13 @@ fun PulsoCard(
     previewLogin: String? = null,   // live channel: plays a muted preview while the card is focused
     onClick: () -> Unit,
 ) {
+    if (isPhonePortrait()) {
+        PhoneCardRow(
+            thumb = thumb, title = title, subtitle = subtitle, modifier = modifier, live = live,
+            badge = bottomStart ?: bottomEnd, translateSubtitle = translateSubtitle, onClick = onClick,
+        )
+        return
+    }
     var focused by remember { mutableStateOf(false) }
     val latestClick by rememberUpdatedState(onClick)
     val outerShape = RoundedCornerShape(Pulso.Dp.cardRadius + 5.dp)
@@ -212,7 +219,7 @@ val GAME_ART_HEIGHT = 200.dp
 val GAME_CARD_HEIGHT = 284.dp // art + name (2 lines) + viewers, with room for the focus ring
 
 @Composable
-private fun PulsoChip(text: String, modifier: Modifier = Modifier) {
+internal fun PulsoChip(text: String, modifier: Modifier = Modifier) {
     Box(
         modifier.clip(RoundedCornerShape(3.dp)).background(Color(0xE00E0E10))
             .padding(horizontal = 7.dp, vertical = 2.dp)
@@ -278,6 +285,7 @@ fun PulsoPill(
 /** Bottom-right "OK <action>" pill from the design. */
 @Composable
 fun PulsoOkHint(text: String, modifier: Modifier = Modifier) {
+    if (PulsoForm.touch) return // remote control hints
     Row(
         modifier.clip(RoundedCornerShape(50)).background(Pulso.SurfaceRaised)
             .padding(start = 6.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),

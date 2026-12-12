@@ -37,7 +37,7 @@ import kotlinx.coroutines.withContext
  * TV-first home. Shelves instead of a single grid: followed channels first,
  * then the most watched, then recent ones.
  */
-class PulsoHomeActivity : ComponentActivity() {
+class PulsoHomeActivity : PulsoActivity() {
 
     private var reload by mutableIntStateOf(0)
     private var resumeTick by mutableIntStateOf(0)

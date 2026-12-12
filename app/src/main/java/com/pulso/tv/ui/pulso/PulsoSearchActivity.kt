@@ -76,7 +76,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 /** Design 05: search field, tabs (Canais / Ao vivo / Categorias) and a results grid. */
-class PulsoSearchActivity : ComponentActivity() {
+class PulsoSearchActivity : PulsoActivity() {
 
     /** Repeated OK on a result must not stack duplicate screens. */
     private val openGuard = OpenGuard()
@@ -254,8 +254,8 @@ class PulsoSearchActivity : ComponentActivity() {
         }
         LazyVerticalGrid(
             // games are portrait covers: five across
-            columns = GridCells.Fixed(if (tab == 2) 5 else 3),
-            horizontalArrangement = Arrangement.spacedBy(if (tab == 2) 12.dp else 24.dp),
+            columns = if (tab == 2 && PulsoForm.touch) GridCells.Adaptive(GAME_CARD_WIDTH) else pulsoCells(if (tab == 2) 5 else 3),
+            horizontalArrangement = Arrangement.spacedBy(if (tab == 2) 12.dp else pulsoGridGap),
             verticalArrangement = Arrangement.spacedBy(24.dp),
             contentPadding = PaddingValues(bottom = 80.dp, top = 6.dp, start = 6.dp, end = 6.dp),
             modifier = Modifier.fillMaxSize(),
@@ -378,7 +378,7 @@ class PulsoSearchActivity : ComponentActivity() {
                         },
                 )
             }
-            if (focused) {
+            if (focused && !PulsoForm.touch) {
                 Text("OK teclado · baixo resultados", color = Color(0xFF4B4B57), fontSize = 13.sp)
             }
         }

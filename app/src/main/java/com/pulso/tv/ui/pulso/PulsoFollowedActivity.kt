@@ -45,7 +45,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** Every channel the account follows, live or not, in alphabetical order. */
-class PulsoFollowedActivity : ComponentActivity() {
+class PulsoFollowedActivity : PulsoActivity() {
 
     private var resumeTick by mutableIntStateOf(0)
 
@@ -133,9 +133,9 @@ class PulsoFollowedActivity : ComponentActivity() {
 
         Box(Modifier.fillMaxSize().background(Pulso.Background)) {
             LazyVerticalGrid(
-                columns = GridCells.Fixed(3),
-                horizontalArrangement = Arrangement.spacedBy(24.dp),
-                verticalArrangement = Arrangement.spacedBy(24.dp),
+                columns = pulsoCells(3),
+                horizontalArrangement = Arrangement.spacedBy(pulsoGridGap),
+                verticalArrangement = Arrangement.spacedBy(pulsoGridGap),
                 contentPadding = PaddingValues(
                     start = Pulso.Dp.safeH, end = Pulso.Dp.safeH, top = Pulso.Dp.safeV, bottom = 90.dp,
                 ),

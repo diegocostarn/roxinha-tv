@@ -82,7 +82,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Design 06: channel header (live status, Assistir ao vivo, Seguir) and recent videos. */
-class PulsoChannelActivity : ComponentActivity() {
+class PulsoChannelActivity : PulsoActivity() {
 
     private val viewModel: PlayerViewModel by viewModels { PlayerViewModelFactory }
     private var loginTick by mutableIntStateOf(0)
@@ -446,9 +446,9 @@ class PulsoChannelActivity : ComponentActivity() {
         Box(Modifier.fillMaxSize().background(Pulso.Background)) {
             LazyVerticalGrid(
                 state = gridState,
-                columns = GridCells.Fixed(3),
-                horizontalArrangement = Arrangement.spacedBy(24.dp),
-                verticalArrangement = Arrangement.spacedBy(24.dp),
+                columns = pulsoCells(3),
+                horizontalArrangement = Arrangement.spacedBy(pulsoGridGap),
+                verticalArrangement = Arrangement.spacedBy(pulsoGridGap),
                 contentPadding = PaddingValues(start = Pulso.Dp.safeH, end = Pulso.Dp.safeH, top = Pulso.Dp.safeV, bottom = 90.dp),
                 // while the login dialog is open nothing behind it can take the focus
                 // (only ever set false: canFocus = true on a parent would override children's own canFocus = false)
@@ -457,9 +457,12 @@ class PulsoChannelActivity : ComponentActivity() {
             ) {
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Column {
+                        if (PulsoForm.touch) {
+                            PulsoPill("‹ Voltar", height = 36.dp, modifier = Modifier.padding(bottom = 12.dp)) { finish() }
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Avatar(avatar, name)
-                            Box(Modifier.width(22.dp))
+                            Box(Modifier.width(if (PulsoForm.touch) 12.dp else 22.dp))
                             Column {
                                 Text(name, color = Pulso.TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
                                 if (live != null) {
@@ -661,7 +664,7 @@ class PulsoChannelActivity : ComponentActivity() {
                         listOf(Pulso.SurfaceRaised, Pulso.Surface)
                     )
                 )
-                .padding(horizontal = 32.dp, vertical = 26.dp),
+                .padding(horizontal = if (PulsoForm.touch) 14.dp else 32.dp, vertical = 26.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -672,7 +675,7 @@ class PulsoChannelActivity : ComponentActivity() {
                     Text(
                         "$name está offline",
                         color = Pulso.TextPrimary,
-                        fontSize = 30.sp,
+                        fontSize = if (PulsoForm.touch) 18.sp else 30.sp,
                         fontWeight = FontWeight.ExtraBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -692,7 +695,7 @@ class PulsoChannelActivity : ComponentActivity() {
 
     @Composable
     private fun Avatar(url: String?, name: String) {
-        Box(Modifier.size(100.dp).clip(CircleShape).background(Pulso.Cobalt), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(if (PulsoForm.touch) 72.dp else 100.dp).clip(CircleShape).background(Pulso.Cobalt), contentAlignment = Alignment.Center) {
             Text(name.take(1).uppercase(), color = Color.White, fontSize = 48.sp, fontWeight = FontWeight.ExtraBold)
             if (!url.isNullOrBlank()) {
                 AsyncImage(model = url, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Installs pulso.tv on the TV via adb, downloading the APK from the latest GitHub Release.
-# Usage:  curl -fsSL https://raw.githubusercontent.com/beetim/pulso-tv/main/install.sh | bash -s -- 192.168.x.x
+# Installs Roxinha.TV on the TV via adb, downloading the APK from the latest GitHub Release.
+# Usage:  curl -fsSL https://raw.githubusercontent.com/diegocostarn/roxinha-tv/main/install.sh | bash -s -- 192.168.x.x
 #   or: ./install.sh 192.168.x.x
 set -euo pipefail
 
-REPO="beetim/pulso-tv"
+REPO="diegocostarn/roxinha-tv"
 IP="${1:-}"
 
 if ! command -v adb >/dev/null 2>&1; then
@@ -26,7 +26,7 @@ if [ -z "$URL" ]; then
   exit 1
 fi
 
-FILE="$(mktemp -d)/Pulso.apk"
+FILE="$(mktemp -d)/Roxinha.apk"
 echo "Downloading $URL"
 curl -fsSL "$URL" -o "$FILE"
 
@@ -34,5 +34,5 @@ echo "Connecting to $TARGET (accept the authorization on the TV if asked)..."
 adb connect "$TARGET"
 echo "Installing..."
 adb -s "$TARGET" install -r "$FILE"
-adb -s "$TARGET" shell am start -n com.pulso.tv/.ui.pulso.PulsoHomeActivity >/dev/null
-echo "Done! pulso.tv was installed and opened on the TV."
+adb -s "$TARGET" shell am start -n com.roxinha.tv/com.pulso.tv.ui.pulso.PulsoHomeActivity >/dev/null
+echo "Done! Roxinha.TV was installed and opened on the TV."

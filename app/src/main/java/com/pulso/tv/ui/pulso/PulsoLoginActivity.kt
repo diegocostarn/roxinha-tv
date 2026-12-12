@@ -57,7 +57,7 @@ import kotlinx.coroutines.delay
  * cannot drive, so this walks the OAuth device-code flow directly and shows the
  * code big enough to read from the couch.
  */
-class PulsoLoginActivity : ComponentActivity() {
+class PulsoLoginActivity : PulsoActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -185,7 +185,11 @@ private fun LoginScreen(
             Spacer(Modifier.height(24.dp))
             if (userCode != null) {
                 val qr = remember(userCode) { qrBitmap("https://www.twitch.tv/activate?device-code=$userCode", 320) }
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                if (PulsoForm.touch) {
+                    Text(userCode, color = Pulso.Yellow, fontSize = 32.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 4.sp)
+                    Spacer(Modifier.height(16.dp))
+                    OpenInBrowserPill("https://www.twitch.tv/activate?device-code=$userCode")
+                } else Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier
                             .background(Color.White, RoundedCornerShape(8.dp))

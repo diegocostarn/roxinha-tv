@@ -58,6 +58,9 @@
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden|keyboard|navigation" />
         <activity
             android:name=".ui.pulso.PulsoPlayerActivity"
+            android:supportsPictureInPicture="true"
+            android:taskAffinity="com.pulso.tv.player"
+            android:windowSoftInputMode="adjustResize"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|keyboardHidden|keyboard|navigation" />
         <activity
             android:name=".ui.pulso.PulsoLoginActivity"

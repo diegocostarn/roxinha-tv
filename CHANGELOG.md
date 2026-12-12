@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0
+
+- O app passa a se chamar Roxinha.TV (versão modificada do pulso.tv), com novos ícones e cores.
+- Rolagem do chat corrigida, layout para celular com janela flutuante e chat "Mínimo".
+
 ## 1.0.9
 - Ads: when the video swap could not get an ad-free stream, the ad was shown in full. Now every player type is tried properly, and if none works the picture and sound stay hidden until the ad ends.
 - New icons everywhere (player and search), all from the same rounded family.

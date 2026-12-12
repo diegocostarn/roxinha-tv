@@ -1,10 +1,10 @@
-# Installs pulso.tv on the TV via adb, downloading the APK from the latest GitHub Release.
-# Usage:  irm https://raw.githubusercontent.com/beetim/pulso-tv/main/install.ps1 | iex
+# Installs Roxinha.TV on the TV via adb, downloading the APK from the latest GitHub Release.
+# Usage:  irm https://raw.githubusercontent.com/diegocostarn/roxinha-tv/main/install.ps1 | iex
 #   or: .\install.ps1 -Ip 192.168.x.x
 param([string]$Ip)
 
 $ErrorActionPreference = 'Stop'
-$repo = 'beetim/pulso-tv'
+$repo = 'diegocostarn/roxinha-tv'
 
 $adb = (Get-Command adb -ErrorAction SilentlyContinue).Source
 if (-not $adb) {
@@ -23,7 +23,7 @@ $release = Invoke-RestMethod "https://api.github.com/repos/$repo/releases/latest
 $asset = $release.assets | Where-Object { $_.name -like '*.apk' } | Select-Object -First 1
 if (-not $asset) { Write-Host 'No APK found in the latest release.'; return }
 
-$file = Join-Path $env:TEMP 'Pulso.apk'
+$file = Join-Path $env:TEMP 'Roxinha.apk'
 Write-Host "Downloading $($release.tag_name) ($([math]::Round($asset.size / 1MB, 1)) MB)..."
 Invoke-WebRequest $asset.browser_download_url -OutFile $file -UseBasicParsing
 
@@ -35,5 +35,5 @@ if ($LASTEXITCODE -ne 0) {
     Write-Host 'Install failed. Check that Network debugging is on and that you authorized this PC on the TV.'
     return
 }
-& $adb -s $target shell am start -n com.pulso.tv/.ui.pulso.PulsoHomeActivity | Out-Null
-Write-Host 'Done! pulso.tv was installed and opened on the TV.'
+& $adb -s $target shell am start -n com.roxinha.tv/com.pulso.tv.ui.pulso.PulsoHomeActivity | Out-Null
+Write-Host 'Done! Roxinha.TV was installed and opened on the TV.'

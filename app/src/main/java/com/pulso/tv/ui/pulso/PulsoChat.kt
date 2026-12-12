@@ -18,8 +18,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -45,6 +48,8 @@ private const val MAX_MESSAGES = 200
 fun PulsoChat(viewModel: ChatViewModel, modifier: Modifier = Modifier) {
     val messages = remember { mutableStateListOf<ChatMessage>() }
     val listState = rememberLazyListState()
+    // counts live messages: the list size stops changing once it reaches MAX_MESSAGES
+    var received by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(viewModel) {
         // subscribe first (undispatched) so nothing emitted while the snapshot is taken is lost
@@ -52,6 +57,7 @@ fun PulsoChat(viewModel: ChatViewModel, modifier: Modifier = Modifier) {
             viewModel.newMessage.collect { (message, _, removeCount) ->
                 messages.add(message)
                 while (messages.size > MAX_MESSAGES) messages.removeAt(0)
+                received++
                 // with a subscriber the engine leaves trimming of its own list to the consumer
                 if (removeCount > 0) synchronized(viewModel.chatMessages) {
                     repeat(minOf(removeCount, viewModel.chatMessages.size)) { viewModel.chatMessages.removeAt(0) }
@@ -74,7 +80,7 @@ fun PulsoChat(viewModel: ChatViewModel, modifier: Modifier = Modifier) {
             messages.addAll(0, viewModel.chatMessages.takeLast(100))
         }
     }
-    LaunchedEffect(messages.size) {
+    LaunchedEffect(received, messages.size) {
         if (messages.isNotEmpty()) listState.scrollToItem(messages.lastIndex)
     }
 

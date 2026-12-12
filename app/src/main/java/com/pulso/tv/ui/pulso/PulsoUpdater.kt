@@ -111,13 +111,13 @@ object PulsoUpdater {
             val tag = json.optString("tag_name").removePrefix("v")
             if (tag.isEmpty() || !isNewer(tag, BuildConfig.VERSION_NAME)) return null
             val assets = json.optJSONArray("assets") ?: return null
-            // a release may carry several .apk files: take Pulso.apk, else one named like the
+            // a release may carry several .apk files: take Roxinha.apk, else one named like the
             // app, else the only .apk there is; never just "whichever comes first"
             val apks = (0 until assets.length()).map { assets.getJSONObject(it) }
                 .filter { it.optString("name").endsWith(".apk", ignoreCase = true) }
                 .filter { trusted(it.optString("browser_download_url")) }
-            val asset = apks.firstOrNull { it.optString("name").equals("Pulso.apk", ignoreCase = true) }
-                ?: apks.firstOrNull { it.optString("name").contains("pulso", ignoreCase = true) }
+            val asset = apks.firstOrNull { it.optString("name").equals("Roxinha.apk", ignoreCase = true) }
+                ?: apks.firstOrNull { it.optString("name").contains("roxinha", ignoreCase = true) }
                 ?: apks.singleOrNull()
                 ?: return null
             return State.Available(tag, asset.optString("browser_download_url"), asset.optLong("size"), json.optString("body"))
@@ -145,8 +145,8 @@ object PulsoUpdater {
             } else if (!flags.getBoolean(KEY_ASKED_UNKNOWN_SOURCES, false)) {
                 flags.edit().putBoolean(KEY_ASKED_UNKNOWN_SOURCES, true).apply()
                 state = State.Failed(
-                    if (openUnknownSourcesScreen(app)) "Permita instalar apps desconhecidos para o pulso.tv e toque em Atualizar agora de novo"
-                    else "Ative \"Instalar apps desconhecidos\" para o pulso.tv em Configurações > Apps > Acesso especial"
+                    if (openUnknownSourcesScreen(app)) "Permita instalar apps desconhecidos para o Roxinha.TV e toque em Atualizar agora de novo"
+                    else "Ative \"Instalar apps desconhecidos\" para o Roxinha.TV em Configurações > Apps > Acesso especial"
                 )
                 return
             }
@@ -181,7 +181,7 @@ object PulsoUpdater {
         }.isSuccess
 
     private fun apkFile(app: Context, version: String) =
-        File(app.cacheDir, "updates/Pulso-$version.apk").apply { parentFile?.mkdirs() }
+        File(app.cacheDir, "updates/Roxinha-$version.apk").apply { parentFile?.mkdirs() }
 
     private fun isComplete(file: File, release: State.Available) =
         file.isFile && file.length() > 0 && (release.size <= 0 || file.length() == release.size)
@@ -235,7 +235,7 @@ object PulsoUpdater {
         (URL(url).openConnection() as HttpURLConnection).apply {
             connectTimeout = 10_000
             readTimeout = 20_000
-            setRequestProperty("User-Agent", "pulso.tv/${BuildConfig.VERSION_NAME}")
+            setRequestProperty("User-Agent", "Roxinha.TV/${BuildConfig.VERSION_NAME}")
         }
 
     /** Only download from GitHub itself, never from a URL that came from somewhere else. */

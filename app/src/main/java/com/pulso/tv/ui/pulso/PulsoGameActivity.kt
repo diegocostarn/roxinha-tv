@@ -63,7 +63,7 @@ import kotlinx.coroutines.withContext
  * first a shelf with channels in the user's language (ten at a time, "Carregar mais"
  * adds ten more), then "Outros canais" with the biggest ones in any language.
  */
-class PulsoGameActivity : ComponentActivity() {
+class PulsoGameActivity : PulsoActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -237,9 +237,9 @@ class PulsoGameActivity : ComponentActivity() {
 
         Box(Modifier.fillMaxSize().background(Pulso.Background)) {
             LazyVerticalGrid(
-                columns = GridCells.Fixed(3),
-                horizontalArrangement = Arrangement.spacedBy(24.dp),
-                verticalArrangement = Arrangement.spacedBy(24.dp),
+                columns = pulsoCells(3),
+                horizontalArrangement = Arrangement.spacedBy(pulsoGridGap),
+                verticalArrangement = Arrangement.spacedBy(pulsoGridGap),
                 contentPadding = PaddingValues(
                     start = Pulso.Dp.safeH, end = Pulso.Dp.safeH, top = Pulso.Dp.safeV, bottom = 90.dp,
                 ),
@@ -284,7 +284,16 @@ class PulsoGameActivity : ComponentActivity() {
                         )
                     }
                     item(span = { GridItemSpan(maxLineSpan) }) {
-                        LazyRow(state = rowState, horizontalArrangement = Arrangement.spacedBy(Pulso.Dp.gap)) {
+                        if (isPhonePortrait()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                local.forEach { s -> ChannelCard(s, null) { okHint = it } }
+                                if (localMore) {
+                                    PulsoPill(if (loadingLocal) "Carregando…" else "Carregar mais", height = 40.dp) {
+                                        if (!loadingLocal) scope.launch { loadMoreLocal() }
+                                    }
+                                }
+                            }
+                        } else LazyRow(state = rowState, horizontalArrangement = Arrangement.spacedBy(Pulso.Dp.gap)) {
                             itemsIndexed(local, key = { _, s -> s.id ?: s.hashCode() }) { i, s ->
                                 ChannelCard(s, if (i == focusIdx) newCard else if (i == 0) firstCard else null) { okHint = it }
                             }
