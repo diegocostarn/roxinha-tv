@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.2
+
+- Removidos restos da marca antiga.
+
 ## 1.1.1
 
 - Versão de teste do atualizador.
