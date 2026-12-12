@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- Versão de teste do atualizador.
+
 ## 1.1.0
 
 - O app passa a se chamar Roxinha.TV (versão modificada do pulso.tv), com novos ícones e cores.
