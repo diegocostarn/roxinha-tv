@@ -200,6 +200,7 @@ class PulsoSettingsActivity : PulsoActivity() {
         const val PREF_CHAT_TEXT = "pulso_chat_text"
         const val PREF_CHAT_BLOCK = "pulso_chat_block"       // width of the chat block in the player: 3 minimum · 0 small · 1 medium · 2 large
         const val PREF_CHAT_MODE = "pulso_chat_mode"         // 0 beside the video · 1 over it, left · 2 over it, right
+        const val PREF_CHAT_TIME = "pulso_chat_time"         // seconds the chat over the video stays; 0 = always
         const val PREF_CHAT_ON_OPEN = "pulso_chat_on_open"   // player opens with the chat visible (and connected)
         const val PREF_PREVIEW = "pulso_preview"             // live preview while a stream card has the focus
         const val PREF_ADBLOCK = "pulso_adblock"             // anonymous token first + video swap + hide ads

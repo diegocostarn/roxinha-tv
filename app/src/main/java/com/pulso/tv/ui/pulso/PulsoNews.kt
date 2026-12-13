@@ -42,6 +42,21 @@ private class News(val version: String, val pt: List<String>, val en: List<Strin
 
 private val NEWS = listOf(
     News(
+        "1.3.0",
+        pt = listOf(
+            "O botão de chat alterna entre sem chat, ao lado do vídeo, sobre o vídeo à esquerda e à direita.",
+            "Chat sobre o vídeo com fundo cinza, para ler melhor.",
+            "Tempo do chat na tela: 3, 5, 7, 10 segundos ou sempre à mostra, em Opções.",
+            "Celular: arraste o mini player para o lado para fechar a live.",
+        ),
+        en = listOf(
+            "The chat button cycles through no chat, beside the video, over it on the left and on the right.",
+            "Grey backing behind the chat over the video, easier to read.",
+            "Chat time on screen: 3, 5, 7, 10 seconds or always, in Options.",
+            "Phone: swipe the mini player sideways to close the stream.",
+        ),
+    ),
+    News(
         "1.2.0",
         pt = listOf(
             "Celular: o vídeo desliza para um mini player no canto inferior direito, com expandir, pausar e fechar.",

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0
+
+- Botão de chat alterna entre sem chat, ao lado, sobre o vídeo à esquerda e à direita.
+- Fundo cinza e tempo configurável no chat sobre o vídeo.
+- Mini player fecha ao ser arrastado para o lado.
+
 ## 1.2.0
 
 - Mini player próprio no celular, no canto inferior direito, com arrasto para baixo.

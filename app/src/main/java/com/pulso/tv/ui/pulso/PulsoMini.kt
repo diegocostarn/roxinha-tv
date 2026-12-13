@@ -11,13 +11,16 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.os.IBinder
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.SurfaceView
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.TextView
 import com.pulso.tv.model.ui.Video
 import com.pulso.tv.ui.player.ExoPlayerService
 import java.lang.ref.WeakReference
+import kotlin.math.abs
 
 /**
  * Phone: the small player in the lower right corner of the app's own screens. Android does not let an app
@@ -124,7 +127,7 @@ object PulsoMini {
             view.text = if ((svc.secondaryPlayer ?: svc.player)?.playWhenReady == true) "❚❚" else "▶"
         }
         val close = button("✕", "Fechar") { close() }
-        val frame = FrameLayout(activity).apply {
+        val frame = SwipeFrame(activity) { PulsoMini.close() }.apply {
             elevation = px(8).toFloat()
             setBackgroundColor(Color.TRANSPARENT)
             addView(video, FrameLayout.LayoutParams(width, width * 9 / 16))
@@ -139,6 +142,54 @@ object PulsoMini {
         box = frame
         surface = video
         attachSurface()
+    }
+
+    /** The mini player's frame: dragging it to either side throws it away, buttons and video included. */
+    private class SwipeFrame(context: Context, private val onDismiss: () -> Unit) : FrameLayout(context) {
+        private val slop = ViewConfiguration.get(context).scaledTouchSlop
+        private var downX = 0f
+        private var downY = 0f
+        private var dragging = false
+
+        private fun sideways(event: MotionEvent): Boolean {
+            val dx = abs(event.rawX - downX)
+            return dx > slop && dx > abs(event.rawY - downY)
+        }
+
+        // takes the gesture away from a button under the finger once it is clearly a swipe
+        override fun onInterceptTouchEvent(event: MotionEvent): Boolean {
+            if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+                downX = event.rawX
+                downY = event.rawY
+                dragging = false
+            } else if (event.actionMasked == MotionEvent.ACTION_MOVE && sideways(event)) dragging = true
+            return dragging
+        }
+
+        @SuppressLint("ClickableViewAccessibility")
+        override fun onTouchEvent(event: MotionEvent): Boolean {
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = event.rawX
+                    downY = event.rawY
+                    dragging = false
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    if (!dragging && sideways(event)) dragging = true
+                    if (dragging) translationX = event.rawX - downX
+                }
+                MotionEvent.ACTION_UP -> {
+                    val moved = event.rawX - downX
+                    if (!dragging) performClick()
+                    else if (abs(moved) > width * 0.35f) {
+                        val away = if (moved > 0) width * 1.5f else -(rootView.width.toFloat())
+                        animate().translationX(away).setDuration(160).withEndAction { onDismiss() }
+                    } else animate().translationX(0f).setDuration(160)
+                }
+                MotionEvent.ACTION_CANCEL -> animate().translationX(0f).setDuration(160)
+            }
+            return true
+        }
     }
 
     /** Width of the mini player in pixels: a bit under half of the narrow side of the screen. */

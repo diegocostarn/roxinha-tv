@@ -128,6 +128,7 @@ class PulsoPlayerActivity : PulsoActivity() {
     private var aspect by mutableIntStateOf(0)         // 0 automatic 16:9 · 1 4:3 · 2 fill
     private var chatSize by mutableIntStateOf(1)       // width of the chat block: 3 minimum · 0 small · 1 medium · 2 large
     private var chatMode by mutableIntStateOf(0)       // 0 beside the video · 1 over it, left · 2 over it, right
+    private var chatTime by mutableIntStateOf(5)       // seconds the chat over the video stays; 0 = always
     private var sleepMinutes by mutableIntStateOf(0)   // 0 = off
     private var sleepStart by mutableLongStateOf(0L)   // restarts the timer even when the same value is picked again
     private var isVod = false
@@ -227,6 +228,7 @@ class PulsoPlayerActivity : PulsoActivity() {
         chatVisible = !isVod && prefs().getBoolean(PulsoSettingsActivity.PREF_CHAT_ON_OPEN, true)
         chatSize = prefs().getInt(PulsoSettingsActivity.PREF_CHAT_BLOCK, 1).coerceIn(0, 3)
         chatMode = prefs().getInt(PulsoSettingsActivity.PREF_CHAT_MODE, 0).coerceIn(0, 2)
+        chatTime = prefs().getInt(PulsoSettingsActivity.PREF_CHAT_TIME, 5)
         muted = intent.getBooleanExtra(EXTRA_MUTED, false) // as it was left in the mini player
 
         // the screen header reads a Stream; a recorded video or clip is shown through one too
@@ -482,6 +484,30 @@ class PulsoPlayerActivity : PulsoActivity() {
         if (fullscreen && !overlayChat()) { fullscreen = false; chatVisible = true } else chatVisible = !chatVisible
     }
 
+    private var chatToast: Toast? = null
+
+    /** The chat button: no chat → beside the video → over it on the left → on the right → no chat. */
+    private fun cycleChat() {
+        if (!chatShown()) {
+            chatVisible = true
+            chatMode = 0
+            if (!PulsoForm.touch) fullscreen = false // on TV, full screen would keep hiding the side chat
+        } else if (chatMode < 2) chatMode++
+        else chatVisible = false
+        prefs().edit().putInt(PulsoSettingsActivity.PREF_CHAT_MODE, chatMode).apply()
+        chatToast?.cancel()
+        chatToast = Toast.makeText(this, tr(chatStateLabel()), Toast.LENGTH_SHORT).also { it.show() }
+    }
+
+    private fun chatStateLabel() = when {
+        !chatShown() -> "Sem chat"
+        chatMode == 1 -> "Chat sobre o vídeo (esquerda)"
+        chatMode == 2 -> "Chat sobre o vídeo (direita)"
+        else -> "Chat ao lado"
+    }
+
+    private fun chatTimeLabel(seconds: Int) = if (seconds == 0) "Sempre à mostra" else "$seconds s"
+
     private fun httpCode(error: PlaybackException): Int =
         generateSequence<Throwable>(error) { it.cause }
             .filterIsInstance<HttpDataSource.InvalidResponseCodeException>().firstOrNull()?.responseCode ?: 0
@@ -557,7 +583,7 @@ class PulsoPlayerActivity : PulsoActivity() {
                 PulsoForm.touch && playing && slideToMini() -> {}
                 else -> leave()
             }
-            "quality", "aspect", "timer", "chatsize", "chatmode" -> menu = "options"
+            "quality", "aspect", "timer", "chatsize", "chattime" -> menu = "options"
             else -> menu = null // closing the panel shows the controls again, focus back on the opener
         }
     }
@@ -988,7 +1014,7 @@ class PulsoPlayerActivity : PulsoActivity() {
                     }
                 }
                 if (showChat && overlayChat()) PulsoChatOverlay(
-                    chatViewModel,
+                    chatViewModel, chatTime,
                     Modifier.align(if (chatMode == 2) Alignment.BottomEnd else Alignment.BottomStart)
                         .padding(start = 32.dp, end = 32.dp, bottom = if (chromeVisible) 140.dp else 28.dp)
                         .width(chatWidth().dp),
@@ -1027,7 +1053,8 @@ class PulsoPlayerActivity : PulsoActivity() {
                                 menu = "login"
                             } else toggleFollow(following == true)
                         },
-                        onChat = { toggleChat() },
+                        onChat = { cycleChat() },
+                        chatLabel = chatStateLabel(),
                         onChannel = { openChannelPage() },
                         onOptions = { opener = "options"; menu = "options" },
                         onMute = { toggleMute() },
@@ -1101,7 +1128,7 @@ class PulsoPlayerActivity : PulsoActivity() {
                     }
                 }
                 if (!inPip && chatVisible && overlayChat()) PulsoChatOverlay(
-                    chatViewModel,
+                    chatViewModel, chatTime,
                     Modifier.align(if (chatMode == 2) Alignment.BottomEnd else Alignment.BottomStart)
                         .padding(start = 24.dp, end = 24.dp, bottom = if (chromeVisible) 64.dp else 12.dp)
                         .width(minOf(chatWidth().dp, this@BoxWithConstraints.maxWidth * 0.4f)),
@@ -1255,7 +1282,7 @@ class PulsoPlayerActivity : PulsoActivity() {
                         round = true, icon = { VolumeIcon(muted = muted, color = it) },
                     )
                     if (!isVod && !portrait) ChromeButton(
-                        "Chat", false, { toggleChat() }, { interaction++ },
+                        "Chat", false, { cycleChat() }, { interaction++ },
                         round = true, icon = { ChatIcon(visible = chatVisible, color = it) },
                     )
                     ChromeButton(
@@ -1387,8 +1414,6 @@ class PulsoPlayerActivity : PulsoActivity() {
         }
     }
 
-    private fun chatModeLabel() = when (chatMode) { 1 -> "Sobre o vídeo (esquerda)"; 2 -> "Sobre o vídeo (direita)"; else -> "Ao lado do vídeo" }
-
     private fun aspectLabel() = when (aspect) { 1 -> "4:3"; 2 -> "Preencher"; else -> "Automático" }
 
     private fun timerLabel() = when (sleepMinutes) {
@@ -1416,7 +1441,7 @@ class PulsoPlayerActivity : PulsoActivity() {
                         toggleChat()
                     },
                     MenuRow("Tamanho do chat", if (isVod) "Indisponível" else chatSizeLabel(), enabled = !isVod) { menu = "chatsize" },
-                    MenuRow("Posição do chat", if (isVod) "Indisponível" else chatModeLabel(), enabled = !isVod) { menu = "chatmode" },
+                    MenuRow("Tempo do chat na tela", if (isVod) "Indisponível" else chatTimeLabel(chatTime), enabled = !isVod) { menu = "chattime" },
                     adRow(svc),
                     MenuRow("Legendas", "Indisponível", enabled = false),
                     MenuRow("Temporizador", timerLabel()) { menu = "timer" },
@@ -1452,14 +1477,13 @@ class PulsoPlayerActivity : PulsoActivity() {
                     }
                 },
             )
-            "chatmode" -> MenuPanel(
-                title = "Posição do chat",
-                hint = "Escolher posição",
-                rows = listOf("Ao lado do vídeo", "Sobre o vídeo (esquerda)", "Sobre o vídeo (direita)").mapIndexed { i, name ->
-                    MenuRow(name, selected = chatMode == i) {
-                        chatMode = i
-                        chatVisible = true // picking a position is asking to see it
-                        prefs().edit().putInt(PulsoSettingsActivity.PREF_CHAT_MODE, i).apply()
+            "chattime" -> MenuPanel(
+                title = "Tempo do chat na tela",
+                hint = "Escolher tempo",
+                rows = listOf(3, 5, 7, 10, 0).map { seconds ->
+                    MenuRow(chatTimeLabel(seconds), selected = chatTime == seconds) {
+                        chatTime = seconds
+                        prefs().edit().putInt(PulsoSettingsActivity.PREF_CHAT_TIME, seconds).apply()
                         menu = "options"
                     }
                 },
@@ -1607,6 +1631,7 @@ class PulsoPlayerActivity : PulsoActivity() {
         onFullscreen: () -> Unit,
         menuOpen: Boolean,
         onWrite: (() -> Unit)?,
+        chatLabel: String,
     ) {
         // (re)appearing controls start on play/pause; closing a panel or dialog is handled in the screen
         LaunchedEffect(Unit) { runCatching { playReq.requestFocus() } }
@@ -1666,7 +1691,7 @@ class PulsoPlayerActivity : PulsoActivity() {
                         round = true, onHint = { hint = it }, icon = { HeartIcon(filled = following, color = it) },
                     )
                     if (!isVod) ChromeButton(
-                        if (chatVisible) "Ocultar chat" else "Mostrar chat", false, onChat, onInteract,
+                        chatLabel, false, onChat, onInteract,
                         round = true, onHint = { hint = it }, icon = { ChatIcon(visible = chatVisible, color = it) },
                     )
                     // the side column has its own button; with the chat over the video it lives here

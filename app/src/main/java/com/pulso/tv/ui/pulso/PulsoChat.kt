@@ -1,6 +1,8 @@
 package com.pulso.tv.ui.pulso
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Shadow
@@ -45,7 +47,6 @@ import kotlinx.coroutines.launch
 
 private const val MAX_MESSAGES = 200
 private const val OVERLAY_MESSAGES = 3
-private const val OVERLAY_TIMEOUT_MS = 2000L
 
 /**
  * Pulso's own chat column. Pulso's ChatViewModel is only the engine here
@@ -111,11 +112,11 @@ fun PulsoChat(viewModel: ChatViewModel, modifier: Modifier = Modifier) {
 }
 
 /**
- * Chat drawn over the video: only live messages, at most [OVERLAY_MESSAGES] of them, all gone after
- * [OVERLAY_TIMEOUT_MS] without a new one. No background and nothing to touch.
+ * Chat drawn over the video: at most [OVERLAY_MESSAGES] messages on a light grey backing, all gone after
+ * [seconds] without a new one (0 = they stay). Nothing to touch.
  */
 @Composable
-fun PulsoChatOverlay(viewModel: ChatViewModel, modifier: Modifier = Modifier) {
+fun PulsoChatOverlay(viewModel: ChatViewModel, seconds: Int, modifier: Modifier = Modifier) {
     val messages = remember { mutableStateListOf<ChatMessage>() }
     var received by remember { mutableIntStateOf(0) }
 
@@ -133,12 +134,18 @@ fun PulsoChatOverlay(viewModel: ChatViewModel, modifier: Modifier = Modifier) {
         }
     }
     // every new message restarts the countdown
-    LaunchedEffect(received) {
-        delay(OVERLAY_TIMEOUT_MS)
-        messages.clear()
+    LaunchedEffect(received, seconds) {
+        if (seconds > 0) {
+            delay(seconds * 1000L)
+            messages.clear()
+        } else if (messages.isEmpty()) {
+            // always on screen: don't wait for the next message to have something there
+            synchronized(viewModel.chatMessages) { messages.addAll(viewModel.chatMessages.takeLast(OVERLAY_MESSAGES)) }
+        }
     }
 
-    Column(modifier) {
+    if (messages.isEmpty()) return // no empty grey box over the video
+    Column(modifier.clip(RoundedCornerShape(10.dp)).background(Color(0x8C3A3A42)).padding(vertical = 4.dp)) {
         messages.forEach { message -> ChatLine(message, viewModel, overlay = true) }
     }
 }
