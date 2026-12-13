@@ -20,7 +20,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -128,6 +127,7 @@ class PulsoPlayerActivity : PulsoActivity() {
     private var menu by mutableStateOf<String?>(null)
     private var aspect by mutableIntStateOf(0)         // 0 automatic 16:9 · 1 4:3 · 2 fill
     private var chatSize by mutableIntStateOf(1)       // width of the chat block: 3 minimum · 0 small · 1 medium · 2 large
+    private var chatMode by mutableIntStateOf(0)       // 0 beside the video · 1 over it, left · 2 over it, right
     private var sleepMinutes by mutableIntStateOf(0)   // 0 = off
     private var sleepStart by mutableLongStateOf(0L)   // restarts the timer even when the same value is picked again
     private var isVod = false
@@ -146,7 +146,6 @@ class PulsoPlayerActivity : PulsoActivity() {
     private var inPip by mutableStateOf(false)
     private var skipPip = false               // leaving for one of our own screens, not for another app
     private var left = false                  // leave() already ran
-    private var afterPip: Intent? = null      // screen to open behind the floating window
 
     // focus targets, so closing a dialog or overlay puts the focus back on the control that opened it
     private val playReq = FocusRequester()
@@ -208,18 +207,27 @@ class PulsoPlayerActivity : PulsoActivity() {
             intent.getParcelableExtra(EXTRA_CLIP)
         }
         if (stream == null && video == null && clip == null) {
+            // opened from the playback notification while only the mini player is around
+            val mini = PulsoMini.extras
+            if (mini != null) {
+                startActivity(Intent(this, PulsoPlayerActivity::class.java).putExtras(mini).putExtra(PulsoMini.EXTRA_RESUME, true))
+            }
             finish()
             return
         }
         // a floating window still playing gives way to the new stream (both would use the same service)
         current?.get()?.takeIf { it !== this && !it.isFinishing && !it.isDestroyed }?.leave()
         current = java.lang.ref.WeakReference(this)
+        val resumeMini = PulsoMini.active && intent.getBooleanExtra(PulsoMini.EXTRA_RESUME, false)
+        if (!resumeMini) PulsoMini.close()
         isVod = video != null || clip != null
         isClip = clip != null
         vod = video
         // chat replay is not part of Pulso yet; for live, Settings decides whether the chat opens with the player
         chatVisible = !isVod && prefs().getBoolean(PulsoSettingsActivity.PREF_CHAT_ON_OPEN, true)
         chatSize = prefs().getInt(PulsoSettingsActivity.PREF_CHAT_BLOCK, 1).coerceIn(0, 3)
+        chatMode = prefs().getInt(PulsoSettingsActivity.PREF_CHAT_MODE, 0).coerceIn(0, 2)
+        muted = intent.getBooleanExtra(EXTRA_MUTED, false) // as it was left in the mini player
 
         // the screen header reads a Stream; a recorded video or clip is shown through one too
         val header = stream ?: video?.let {
@@ -247,7 +255,11 @@ class PulsoPlayerActivity : PulsoActivity() {
                 PulsoPlayerScreen(header)
             }
         }
-        startPlayback(stream, video, clip)
+        if (resumeMini) {
+            // already playing: only take it back from the mini player
+            PulsoMini.release()
+            bindToService()
+        } else startPlayback(stream, video, clip)
     }
 
     private fun startPlayback(stream: Stream?, video: Video?, clip: Clip?) {
@@ -426,10 +438,14 @@ class PulsoPlayerActivity : PulsoActivity() {
         svc.secondaryPlayer?.volume = 0f
     }
 
-    /** TV: full screen hides the chat. Phone: upright always shows it, sideways it is the viewer's choice. */
+    /** Chat over the video: always available on TV, only sideways on the phone. */
+    private fun overlayChat(): Boolean = chatMode != 0 && !isVod && (!PulsoForm.touch ||
+        resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE)
+
+    /** TV: full screen hides the side chat (not the one over the video). Phone: upright always shows it, sideways it is the viewer's choice. */
     private fun chatShown(): Boolean = if (PulsoForm.touch) {
         chatVisible || resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT
-    } else chatVisible && !fullscreen
+    } else chatVisible && (!fullscreen || overlayChat())
 
     private var uprightWatcher: android.view.OrientationEventListener? = null
 
@@ -463,7 +479,7 @@ class PulsoPlayerActivity : PulsoActivity() {
             return
         }
         // in full screen the chat is hidden anyway: the first press must bring it back, not just flip the flag
-        if (fullscreen) { fullscreen = false; chatVisible = true } else chatVisible = !chatVisible
+        if (fullscreen && !overlayChat()) { fullscreen = false; chatVisible = true } else chatVisible = !chatVisible
     }
 
     private fun httpCode(error: PlaybackException): Int =
@@ -506,19 +522,17 @@ class PulsoPlayerActivity : PulsoActivity() {
         val svc = service ?: return
         val login = svc.channelLogin ?: return
         if (PulsoForm.touch) {
-            // keep watching in the floating window while the channel page is open
-            val page = Intent(this, PulsoChannelActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                .putExtra(PulsoChannelActivity.EXTRA_LOGIN, login)
-                .putExtra(PulsoChannelActivity.EXTRA_ID, svc.channelId)
-                .putExtra(PulsoChannelActivity.EXTRA_NAME, svc.channelName)
-                .putExtra(PulsoChannelActivity.EXTRA_IMAGE, svc.channelImage)
-            afterPip = page
-            if (!minimize()) {
-                afterPip = null
-                startActivity(page)
-                leave()
-            }
+            // keep watching in the mini player while the channel page is open
+            skipPip = true // opening our own screen is not leaving the app
+            startActivity(
+                Intent(this, PulsoChannelActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    .putExtra(PulsoChannelActivity.EXTRA_LOGIN, login)
+                    .putExtra(PulsoChannelActivity.EXTRA_ID, svc.channelId)
+                    .putExtra(PulsoChannelActivity.EXTRA_NAME, svc.channelName)
+                    .putExtra(PulsoChannelActivity.EXTRA_IMAGE, svc.channelImage)
+            )
+            if (!minimize()) leave()
             return
         }
         startActivity(
@@ -540,10 +554,10 @@ class PulsoPlayerActivity : PulsoActivity() {
         when (menu) {
             null -> when {
                 PulsoForm.touch && fullscreen -> setLandscape(false)
-                PulsoForm.touch && playing && minimize() -> {}
+                PulsoForm.touch && playing && slideToMini() -> {}
                 else -> leave()
             }
-            "quality", "aspect", "timer" -> menu = "options"
+            "quality", "aspect", "timer", "chatsize", "chatmode" -> menu = "options"
             else -> menu = null // closing the panel shows the controls again, focus back on the opener
         }
     }
@@ -608,14 +622,161 @@ class PulsoPlayerActivity : PulsoActivity() {
         super.onDestroy()
     }
 
-    // ---- floating window (phone) ----------------------------------------
+    // ---- mini player and floating window (phone) -------------------------
 
-    private fun canMinimize() = PulsoForm.touch && !ended && !streamOffline && playerError == null &&
-        packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)
+    private fun canMinimize() = PulsoForm.touch && !ended && !streamOffline && playerError == null && service != null
 
-    /** Shrinks the video into the system's picture-in-picture window. False when the phone refuses. */
+    /** Leaves this screen with the video playing on in the lower right corner of the app. */
     private fun minimize(): Boolean {
-        if (!canMinimize()) return false
+        val playerExtras = intent.extras
+        if (!canMinimize() || left || playerExtras == null) return false
+        left = true
+        saveVodProgress()
+        val svc = service
+        playerListener?.let { (svc?.secondaryPlayer ?: svc?.player)?.removeListener(it) }
+        playerListener = null
+        surfaceView?.let { (svc?.secondaryPlayer ?: svc?.player)?.clearVideoSurfaceView(it) }
+        svc?.serviceListener = null
+        playerExtras.putBoolean(EXTRA_MUTED, muted)
+        PulsoMini.start(this, playerExtras)
+        connection?.let { runCatching { unbindService(it) } }
+        connection = null
+        service = null // onStop must not pause what keeps playing
+        // nothing of the app underneath (it came back from the floating window): bring the app forward
+        if (isTaskRoot) packageManager.getLaunchIntentForPackage(packageName)?.let { startActivity(it) }
+        finish()
+        @Suppress("DEPRECATION")
+        overridePendingTransition(0, 0) // the video already made the trip to the corner
+        return true
+    }
+
+    // ---- dragging the video down -----------------------------------------
+    // Done on the whole window with screen coordinates: the content moves under the finger, so
+    // coordinates measured inside it would not do.
+
+    private var dragStartX = 0f
+    private var dragStartY = 0f
+    private var dragArmed = false
+    private var dragging = false
+
+    private fun content() = findViewById<android.view.View>(android.R.id.content)
+
+    /** Width of the video on screen, without the side chat. */
+    private fun videoWidth(inner: Int): Float {
+        val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        if (!landscape || isVod || !chatVisible || overlayChat()) return inner.toFloat()
+        return inner - minOf(chatWidth() * resources.displayMetrics.density, inner * 0.4f)
+    }
+
+    private fun videoHeight(inner: Int, innerHeight: Int): Float =
+        if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT) inner * 9f / 16f
+        else innerHeight.toFloat()
+
+    /** 0 = full player · 1 = the video is where the mini player will be. */
+    private fun applyMiniProgress(t: Float) {
+        val view = content()
+        val innerWidth = view.width - view.paddingLeft - view.paddingRight
+        val innerHeight = view.height - view.paddingTop - view.paddingBottom
+        val videoW = videoWidth(innerWidth)
+        val videoH = videoHeight(innerWidth, innerHeight)
+        if (videoW <= 0f) return
+        val dp = resources.displayMetrics.density
+        val scale = PulsoMini.width(this) / videoW
+        // the pivot is the top right corner of the video
+        view.pivotX = view.paddingLeft + videoW
+        view.pivotY = view.paddingTop.toFloat()
+        val endX = view.width - view.paddingRight - PulsoMini.MARGIN_DP * dp
+        val endY = view.height - view.paddingBottom - PulsoMini.BAR_GAP_DP * dp - videoH * scale
+        view.scaleX = 1f - t * (1f - scale)
+        view.scaleY = view.scaleX
+        view.translationX = t * (endX - view.pivotX)
+        view.translationY = t * (endY - view.pivotY)
+    }
+
+    /** Lets the screen behind show while the video moves (Android 11+; black before that). */
+    private fun seeThrough(on: Boolean) {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) return
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(
+            if (on) android.graphics.Color.TRANSPARENT else android.graphics.Color.BLACK
+        ))
+        setTranslucent(on)
+    }
+
+    private fun animateMini(from: Float, to: Float, end: () -> Unit) {
+        android.animation.ValueAnimator.ofFloat(from, to).apply {
+            duration = 220
+            addUpdateListener { applyMiniProgress(it.animatedValue as Float) }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) = end()
+            })
+        }.start()
+    }
+
+    /** Back and the ⧉ button: the same movement as dragging. False when there is nothing to minimize. */
+    private fun slideToMini(from: Float = 0f): Boolean {
+        if (!canMinimize() || left) return false
+        if (from == 0f) seeThrough(true)
+        animateMini(from, 1f) {
+            if (!minimize()) {
+                applyMiniProgress(0f)
+                seeThrough(false)
+            }
+        }
+        return true
+    }
+
+    private fun dragProgress(y: Float) = ((y - dragStartY) / (content().height * 0.6f)).coerceIn(0f, 1f)
+
+    override fun dispatchTouchEvent(event: android.view.MotionEvent): Boolean {
+        if (!PulsoForm.touch || inPip) return super.dispatchTouchEvent(event)
+        when (event.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN -> {
+                dragStartX = event.x
+                dragStartY = event.y
+                dragging = false
+                // only a drag that starts on the video: the chat below (or beside) it scrolls
+                val view = content()
+                val innerWidth = view.width - view.paddingLeft - view.paddingRight
+                val innerHeight = view.height - view.paddingTop - view.paddingBottom
+                dragArmed = menu == null && canMinimize() &&
+                    event.x - view.paddingLeft < videoWidth(innerWidth) &&
+                    event.y - view.paddingTop in 0f..videoHeight(innerWidth, innerHeight)
+            }
+            android.view.MotionEvent.ACTION_MOVE -> if (dragArmed) {
+                val dx = event.x - dragStartX
+                val dy = event.y - dragStartY
+                if (!dragging && dy > android.view.ViewConfiguration.get(this).scaledTouchSlop && dy > kotlin.math.abs(dx)) {
+                    dragging = true
+                    // whatever was under the finger must not take this as a tap
+                    val cancel = android.view.MotionEvent.obtain(event)
+                    cancel.action = android.view.MotionEvent.ACTION_CANCEL
+                    super.dispatchTouchEvent(cancel)
+                    cancel.recycle()
+                    seeThrough(true)
+                }
+                if (dragging) {
+                    applyMiniProgress(dragProgress(event.y))
+                    return true
+                }
+            }
+            android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                dragArmed = false
+                if (dragging) {
+                    dragging = false
+                    val t = dragProgress(event.y)
+                    if (event.actionMasked != android.view.MotionEvent.ACTION_UP || t < 0.2f || !slideToMini(t)) {
+                        animateMini(t, 0f) { seeThrough(false) }
+                    }
+                    return true
+                }
+            }
+        }
+        return super.dispatchTouchEvent(event)
+    }
+
+    /** Home button: the system's floating window, over the other apps. False when the phone refuses. */
+    private fun enterFloatingWindow(): Boolean {
+        if (!canMinimize() || !packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_PICTURE_IN_PICTURE)) return false
         return runCatching {
             enterPictureInPictureMode(
                 android.app.PictureInPictureParams.Builder()
@@ -628,7 +789,7 @@ class PulsoPlayerActivity : PulsoActivity() {
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
         // Home button: keep playing in the floating window
-        if (!skipPip && !inPip && playing && menu == null) minimize()
+        if (!left && !skipPip && !inPip && playing && menu == null) enterFloatingWindow()
     }
 
     override fun onResume() {
@@ -641,8 +802,6 @@ class PulsoPlayerActivity : PulsoActivity() {
         inPip = isInPictureInPictureMode
         if (isInPictureInPictureMode) {
             menu = null
-            afterPip?.let { applicationContext.startActivity(it) }
-            afterPip = null
         } else if (lifecycle.currentState == androidx.lifecycle.Lifecycle.State.CREATED) {
             leave() // the floating window was closed
             return
@@ -828,6 +987,12 @@ class PulsoPlayerActivity : PulsoActivity() {
                         Text("Carregando…", color = Pulso.TextSecondary, fontSize = 16.sp)
                     }
                 }
+                if (showChat && overlayChat()) PulsoChatOverlay(
+                    chatViewModel,
+                    Modifier.align(if (chatMode == 2) Alignment.BottomEnd else Alignment.BottomStart)
+                        .padding(start = 32.dp, end = 32.dp, bottom = if (chromeVisible) 140.dp else 28.dp)
+                        .width(chatWidth().dp),
+                )
                 // The SurfaceView swallows pointer events, so this transparent layer
                 // listens for taps and mouse movement to bring the chrome back.
                 Box(
@@ -847,7 +1012,10 @@ class PulsoPlayerActivity : PulsoActivity() {
                         viewers = (svc?.viewerCount ?: stream.viewerCount)?.let { formatViewers(it) }.orEmpty(),
                         playing = playing,
                         following = following == true,
-                        chatVisible = chatVisible && !fullscreen,
+                        chatVisible = chatShown(),
+                        onWrite = if (showChat && overlayChat()) {
+                            { interaction++; opener = "chat"; loggedInAtLaunch = false; menu = if (isLoggedIn()) "compose" else "login" }
+                        } else null,
                         fullscreen = fullscreen,
                         onInteract = { interaction++ },
                         onBack = { leave() },
@@ -868,7 +1036,7 @@ class PulsoPlayerActivity : PulsoActivity() {
                     )
                 }
             }
-            if (showChat) {
+            if (showChat && !overlayChat()) {
                 Column(Modifier.width(chatWidth().dp).fillMaxHeight().background(Pulso.Surface)) {
                     PulsoChat(chatViewModel, Modifier.weight(1f).fillMaxWidth())
                     Box(Modifier.fillMaxWidth().padding(10.dp)) {
@@ -903,7 +1071,7 @@ class PulsoPlayerActivity : PulsoActivity() {
             android.content.res.Configuration.ORIENTATION_PORTRAIT
         BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
             val videoHeight = maxWidth * 9f / 16f
-            val sideChat = !portrait && !inPip && !isVod && chatVisible
+            val sideChat = !portrait && !inPip && !isVod && chatVisible && !overlayChat()
             val sideWidth = minOf(chatWidth().dp, maxWidth * 0.4f)
             val videoModifier = when {
                 inPip -> Modifier.fillMaxSize()
@@ -932,19 +1100,14 @@ class PulsoPlayerActivity : PulsoActivity() {
                         Text("Carregando…", color = Pulso.TextSecondary, fontSize = 14.sp)
                     }
                 }
-                // tap shows the controls; dragging down minimizes
-                Box(
-                    Modifier.fillMaxSize()
-                        .pointerInput(Unit) { detectTapGestures { interaction++ } }
-                        .pointerInput(Unit) {
-                            var dragged = 0f
-                            val needed = 80.dp.toPx()
-                            detectVerticalDragGestures(
-                                onDragStart = { dragged = 0f },
-                                onDragEnd = { if (dragged > needed) minimize() },
-                            ) { _, amount -> dragged += amount }
-                        }
+                if (!inPip && chatVisible && overlayChat()) PulsoChatOverlay(
+                    chatViewModel,
+                    Modifier.align(if (chatMode == 2) Alignment.BottomEnd else Alignment.BottomStart)
+                        .padding(start = 24.dp, end = 24.dp, bottom = if (chromeVisible) 64.dp else 12.dp)
+                        .width(minOf(chatWidth().dp, this@BoxWithConstraints.maxWidth * 0.4f)),
                 )
+                // tap shows the controls; dragging down is handled in dispatchTouchEvent
+                Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { interaction++ } })
                 if (chromeVisible && !inPip) PhoneChrome(svc, portrait, following)
             }
             if (!inPip && portrait) {
@@ -1052,7 +1215,7 @@ class PulsoPlayerActivity : PulsoActivity() {
             ) {
                 ChromeButton("Voltar", false, { handleBack() }, { interaction++ }, round = true, icon = { BackIcon(it) })
                 Box(Modifier.weight(1f))
-                if (canMinimize()) ChromeButton("⧉", false, { minimize() }, { interaction++ }, round = true)
+                if (canMinimize()) ChromeButton("⧉", false, { slideToMini() }, { interaction++ }, round = true)
                 if (!portrait) ChromeButton(
                     if (following) "Deixar de seguir" else "Seguir", following, { followOrLogin(following) }, { interaction++ },
                     round = true, icon = { HeartIcon(filled = following, color = it) },
@@ -1081,6 +1244,12 @@ class PulsoPlayerActivity : PulsoActivity() {
                         if (viewers.isNotEmpty()) Text("$viewers espectadores", color = Color.White, fontSize = 12.sp)
                     }
                     Box(Modifier.weight(1f))
+                    if (chatVisible && !portrait && overlayChat()) PulsoPill("Enviar mensagem", height = 36.dp) {
+                        interaction++
+                        opener = "chat"
+                        loggedInAtLaunch = false
+                        menu = if (isLoggedIn()) "compose" else "login"
+                    }
                     ChromeButton(
                         if (muted) "Ativar som" else "Mutar", false, { toggleMute() }, { interaction++ },
                         round = true, icon = { VolumeIcon(muted = muted, color = it) },
@@ -1193,6 +1362,33 @@ class PulsoPlayerActivity : PulsoActivity() {
 
     private fun chatSizeLabel() = when (chatSize) { 3 -> "Mínimo"; 0 -> "Pequeno"; 2 -> "Grande"; else -> "Médio" }
 
+    /** "Anúncios neste canal": lets the ads of one streamer play, to support them. */
+    private fun adRow(svc: ExoPlayerService?): MenuRow {
+        val login = svc?.channelLogin
+        val general = PulsoAds.blockingEnabled(this)
+        val value = when {
+            isVod || login.isNullOrBlank() -> "Indisponível"
+            !general -> "Liberados em Configurações"
+            PulsoAds.isAllowed(this, login) -> "Liberados"
+            else -> "Bloqueados"
+        }
+        return MenuRow("Anúncios neste canal", value, enabled = !isVod && !login.isNullOrBlank() && general) {
+            if (!login.isNullOrBlank()) {
+                val allow = !PulsoAds.isAllowed(this, login)
+                PulsoAds.setAllowed(this, login, allow)
+                service?.applyAdChoice()
+                Toast.makeText(
+                    this,
+                    tr(if (allow) "Anúncios liberados para apoiar este canal" else "Anúncios bloqueados neste canal"),
+                    Toast.LENGTH_SHORT,
+                ).show()
+                menu = null
+            }
+        }
+    }
+
+    private fun chatModeLabel() = when (chatMode) { 1 -> "Sobre o vídeo (esquerda)"; 2 -> "Sobre o vídeo (direita)"; else -> "Ao lado do vídeo" }
+
     private fun aspectLabel() = when (aspect) { 1 -> "4:3"; 2 -> "Preencher"; else -> "Automático" }
 
     private fun timerLabel() = when (sleepMinutes) {
@@ -1220,6 +1416,8 @@ class PulsoPlayerActivity : PulsoActivity() {
                         toggleChat()
                     },
                     MenuRow("Tamanho do chat", if (isVod) "Indisponível" else chatSizeLabel(), enabled = !isVod) { menu = "chatsize" },
+                    MenuRow("Posição do chat", if (isVod) "Indisponível" else chatModeLabel(), enabled = !isVod) { menu = "chatmode" },
+                    adRow(svc),
                     MenuRow("Legendas", "Indisponível", enabled = false),
                     MenuRow("Temporizador", timerLabel()) { menu = "timer" },
                 ),
@@ -1250,6 +1448,18 @@ class PulsoPlayerActivity : PulsoActivity() {
                     MenuRow(name, selected = chatSize == i) {
                         chatSize = i
                         prefs().edit().putInt(PulsoSettingsActivity.PREF_CHAT_BLOCK, i).apply()
+                        menu = "options"
+                    }
+                },
+            )
+            "chatmode" -> MenuPanel(
+                title = "Posição do chat",
+                hint = "Escolher posição",
+                rows = listOf("Ao lado do vídeo", "Sobre o vídeo (esquerda)", "Sobre o vídeo (direita)").mapIndexed { i, name ->
+                    MenuRow(name, selected = chatMode == i) {
+                        chatMode = i
+                        chatVisible = true // picking a position is asking to see it
+                        prefs().edit().putInt(PulsoSettingsActivity.PREF_CHAT_MODE, i).apply()
                         menu = "options"
                     }
                 },
@@ -1307,7 +1517,7 @@ class PulsoPlayerActivity : PulsoActivity() {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.weight(1f)
-                        .then(if (PulsoForm.touch) Modifier.verticalScroll(rememberScrollState()) else Modifier),
+                        .verticalScroll(rememberScrollState()),
                 ) {
                     rows.forEachIndexed { i, row ->
                         MenuRowView(row, if (i == firstEnabled) first else null)
@@ -1396,6 +1606,7 @@ class PulsoPlayerActivity : PulsoActivity() {
         onMute: () -> Unit,
         onFullscreen: () -> Unit,
         menuOpen: Boolean,
+        onWrite: (() -> Unit)?,
     ) {
         // (re)appearing controls start on play/pause; closing a panel or dialog is handled in the screen
         LaunchedEffect(Unit) { runCatching { playReq.requestFocus() } }
@@ -1458,6 +1669,8 @@ class PulsoPlayerActivity : PulsoActivity() {
                         if (chatVisible) "Ocultar chat" else "Mostrar chat", false, onChat, onInteract,
                         round = true, onHint = { hint = it }, icon = { ChatIcon(visible = chatVisible, color = it) },
                     )
+                    // the side column has its own button; with the chat over the video it lives here
+                    if (onWrite != null) PulsoPill("Escrever no chat", height = 36.dp, requester = chatPillReq) { onWrite() }
                     ChromeButton(
                         "Ir para o canal", false, onChannel, onInteract,
                         round = true, onHint = { hint = it }, icon = { ChannelIcon(it) },
@@ -1697,6 +1910,7 @@ class PulsoPlayerActivity : PulsoActivity() {
         private var current: java.lang.ref.WeakReference<PulsoPlayerActivity>? = null
         const val EXTRA_STREAM = "pulso_stream"
         const val EXTRA_VIDEO = "pulso_video"
+        private const val EXTRA_MUTED = "pulso_muted"
         const val EXTRA_CLIP = "pulso_clip"
     }
 }

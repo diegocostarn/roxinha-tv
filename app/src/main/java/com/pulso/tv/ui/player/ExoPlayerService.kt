@@ -251,8 +251,9 @@ class ExoPlayerService : BasePlaybackService() {
                     }
                     if (type == STREAM) {
                         val useProxy = useStreamProxy && !stopProxy && streamProxyList?.getOrNull(currentStreamProxy)?.proxyMediaPlaylist == true
-                        val useVideoSwap = useVideoSwap && !stopVideoSwap
-                        val hideAds = prefs().getBoolean(C.PLAYER_HIDE_ADS, false)
+                        val adBlock = com.pulso.tv.ui.pulso.PulsoAds.blocks(this@ExoPlayerService, channelLogin)
+                        val useVideoSwap = useVideoSwap && !stopVideoSwap && adBlock
+                        val hideAds = prefs().getBoolean(C.PLAYER_HIDE_ADS, false) && adBlock
                         if (useProxy || useVideoSwap || hideAds) {
                             val playlist = (player?.currentManifest as? HlsManifest)?.mediaPlaylist
                             val ads = checkPlaylist(playlist)
@@ -1831,7 +1832,8 @@ class ExoPlayerService : BasePlaybackService() {
                     } else null
                 } else null
             }
-            if (url != null) {
+            // (the viewer may have let the ads play while this swap was loading)
+            if (url != null && com.pulso.tv.ui.pulso.PulsoAds.blocks(this@ExoPlayerService, channelLogin)) {
                 val proxyTimeout = prefs().getString(C.PROXY_TIMEOUT, "3000")?.toIntOrNull() ?: 3000
                 val proxyHost = streamProxy?.host
                 val proxyPort = streamProxy?.port
@@ -2194,6 +2196,20 @@ class ExoPlayerService : BasePlaybackService() {
             }
             (player?.currentManifest as? HlsManifest)?.multivariantPlaylist?.tags?.toTypedArray()
         }?.joinToString("\n")
+    }
+
+    /**
+     * The viewer changed the ad choice of this channel: forget any ad handling in progress and ask for the
+     * stream again, with or without the account token.
+     */
+    fun applyAdChoice() {
+        adDelayJob?.cancel()
+        adDelayJob = null
+        hidden = false
+        playingAds = false
+        currentVideoSwapItem = 0
+        stopSecondaryPlayer() // also gives the main player its picture and sound back
+        restartPlayer()
     }
 
     fun restartPlayer() {

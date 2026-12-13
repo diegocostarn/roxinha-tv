@@ -39,6 +39,8 @@ import kotlinx.coroutines.withContext
  */
 class PulsoHomeActivity : PulsoActivity() {
 
+    override val miniPlayerGap: Int get() = PulsoMini.BAR_GAP_DP
+
     private var reload by mutableIntStateOf(0)
     private var resumeTick by mutableIntStateOf(0)
 

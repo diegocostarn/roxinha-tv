@@ -133,6 +133,7 @@ fun PulsoHome(
     var langOpen by remember { mutableStateOf(false) }
     var exitOpen by remember { mutableStateOf(false) }
     var updateOpen by remember { mutableStateOf(false) }
+    var newsOpen by remember { mutableStateOf(false) }
     val appContext = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val update = PulsoUpdater.pending
     val firstCard = remember { FocusRequester() }
@@ -166,6 +167,7 @@ fun PulsoHome(
     androidx.activity.compose.BackHandler(enabled = true) {
         when {
             updateOpen -> closeUpdate(later = false)
+            newsOpen -> { newsOpen = false; refocus = userPill }
             profileOpen -> closeProfile()
             langOpen -> closeLanguage()
             exitOpen -> closeExit()
@@ -182,7 +184,7 @@ fun PulsoHome(
         // so a key press after coming back from another screen can never land on a hidden button.
         // Only ever set canFocus = false: a parent's canFocus = true would override the
         // focusGroup() below (canFocus = false) and turn the whole shelves column into a focus target.
-        val overlayOpen = profileOpen || langOpen || exitOpen || updateOpen
+        val overlayOpen = profileOpen || langOpen || exitOpen || updateOpen || newsOpen
         Column(
             Modifier
                 .fillMaxSize()
@@ -258,12 +260,17 @@ fun PulsoHome(
                 onLogout = { closeProfile(); onLogout() },
                 onFollowed = { closeProfile(); onFollowedChannels() },
                 onSettings = { closeProfile(); onSettings() },
+                onNews = { profileOpen = false; newsOpen = true },
                 onClose = { closeProfile() },
             )
         }
 
         if (langOpen) {
             LanguageCard(onClose = { closeLanguage() })
+        }
+
+        if (newsOpen) {
+            NewsCard(onClose = { newsOpen = false; refocus = userPill })
         }
 
         if (exitOpen) {
@@ -379,6 +386,7 @@ private fun ProfilePanel(
     onLogout: () -> Unit,
     onFollowed: () -> Unit,
     onSettings: () -> Unit,
+    onNews: () -> Unit,
     onClose: () -> Unit,
 ) {
     val closeFocus = remember { FocusRequester() }
@@ -398,7 +406,7 @@ private fun ProfilePanel(
                 .fillMaxHeight()
                 .background(Pulso.Surface)
                 .pointerInput(Unit) { detectTapGestures { } }
-                .then(if (PulsoForm.touch) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp, vertical = 27.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -442,14 +450,14 @@ private fun ProfilePanel(
                 PulsoPill("Fechar", height = 40.dp, modifier = Modifier.fillMaxWidth(), onClick = onClose)
             }
             Spacer(Modifier.weight(1f))
-            ProfileFooter()
+            ProfileFooter(onNews)
         }
     }
 }
 
 /** Bottom of the profile panel: brand, version, update status and the legal notes. */
 @Composable
-private fun ProfileFooter() {
+private fun ProfileFooter(onNews: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val state = PulsoUpdater.state
     Box(Modifier.fillMaxWidth().height(1.dp).background(Pulso.SurfaceRaised))
@@ -497,6 +505,7 @@ private fun ProfileFooter() {
             if (pending != null) PulsoUpdater.downloadAndInstall(context) else PulsoUpdater.checkNow(context)
         }
     }
+    PulsoPill("Novidades", height = 40.dp, modifier = Modifier.fillMaxWidth(), onClick = onNews)
 }
 
 @Composable

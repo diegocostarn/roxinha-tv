@@ -36,6 +36,29 @@ open class PulsoActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
     }
 
+    /** Space kept below the mini player, for screens with a bottom bar. */
+    protected open val miniPlayerGap: Int get() = 12
+
+    override fun onStart() {
+        super.onStart()
+        PulsoMini.onScreenStarted()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (this !is PulsoPlayerActivity) PulsoMini.show(this, miniPlayerGap)
+    }
+
+    override fun onPause() {
+        PulsoMini.hide(this)
+        super.onPause()
+    }
+
+    override fun onStop() {
+        PulsoMini.onScreenStopped()
+        super.onStop()
+    }
+
     override fun onPostCreate(savedInstanceState: Bundle?) {
         super.onPostCreate(savedInstanceState)
         if (!PulsoForm.touch) return
@@ -60,6 +83,10 @@ open class PulsoActivity : ComponentActivity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         applyBars()
+        // the screen turned: place and size the mini player again
+        if (this !is PulsoPlayerActivity && lifecycle.currentState == androidx.lifecycle.Lifecycle.State.RESUMED) {
+            PulsoMini.show(this, miniPlayerGap)
+        }
     }
 
     protected fun applyBars() {

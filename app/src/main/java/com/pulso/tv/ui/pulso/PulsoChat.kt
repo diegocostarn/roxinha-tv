@@ -1,6 +1,11 @@
 package com.pulso.tv.ui.pulso
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.material3.LocalTextStyle
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -39,6 +44,8 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 
 private const val MAX_MESSAGES = 200
+private const val OVERLAY_MESSAGES = 3
+private const val OVERLAY_TIMEOUT_MS = 2000L
 
 /**
  * Pulso's own chat column. Pulso's ChatViewModel is only the engine here
@@ -103,6 +110,39 @@ fun PulsoChat(viewModel: ChatViewModel, modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * Chat drawn over the video: only live messages, at most [OVERLAY_MESSAGES] of them, all gone after
+ * [OVERLAY_TIMEOUT_MS] without a new one. No background and nothing to touch.
+ */
+@Composable
+fun PulsoChatOverlay(viewModel: ChatViewModel, modifier: Modifier = Modifier) {
+    val messages = remember { mutableStateListOf<ChatMessage>() }
+    var received by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(viewModel) {
+        launch(start = CoroutineStart.UNDISPATCHED) {
+            viewModel.newMessage.collect { (message, _, removeCount) ->
+                messages.add(message)
+                while (messages.size > OVERLAY_MESSAGES) messages.removeAt(0)
+                received++
+                // same duty as the column: trim the engine's own list
+                if (removeCount > 0) synchronized(viewModel.chatMessages) {
+                    repeat(minOf(removeCount, viewModel.chatMessages.size)) { viewModel.chatMessages.removeAt(0) }
+                }
+            }
+        }
+    }
+    // every new message restarts the countdown
+    LaunchedEffect(received) {
+        delay(OVERLAY_TIMEOUT_MS)
+        messages.clear()
+    }
+
+    Column(modifier) {
+        messages.forEach { message -> ChatLine(message, viewModel, overlay = true) }
+    }
+}
+
 private val EMOTE_SIZE = 24.sp
 private val BADGE_SIZE = 16.sp
 
@@ -113,7 +153,7 @@ private fun inlineImage(url: String, size: TextUnit) = InlineTextContent(
 }
 
 @Composable
-private fun ChatLine(message: ChatMessage, viewModel: ChatViewModel) {
+private fun ChatLine(message: ChatMessage, viewModel: ChatViewModel, overlay: Boolean = false) {
     val name = message.userName
     val inline = HashMap<String, InlineTextContent>()
     val thirdParty = viewModel.thirdPartyEmotes.toList().filter { it.name != null }.associateBy { it.name!! }
@@ -178,6 +218,11 @@ private fun ChatLine(message: ChatMessage, viewModel: ChatViewModel) {
         inlineContent = inline,
         fontSize = size.sp,
         lineHeight = (size * 1.85f).sp,
+        // over the video the text has no background, so it carries its own shadow
+        style = if (overlay) LocalTextStyle.current.copy(fontWeight = FontWeight.SemiBold, shadow = Shadow(Color.Black, Offset(1f, 1f), 6f))
+        else LocalTextStyle.current,
+        // a very long message must not cover the video
+        maxLines = if (overlay) 3 else Int.MAX_VALUE,
         modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
     )
 }

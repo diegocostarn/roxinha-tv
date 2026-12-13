@@ -100,7 +100,7 @@ class PlayerRepository(
         // the anonymous token came back ad-free in tests. The account token is only used when the channel
         // refuses the anonymous one (subscriber-only streams, restrictions).
         val hasAccount = !gqlHeaders[C.HEADER_TOKEN].isNullOrBlank()
-        val anonymousFirst = hasAccount && context.prefs().getBoolean("pulso_adblock", true)
+        val anonymousFirst = hasAccount && com.pulso.tv.ui.pulso.PulsoAds.blocks(context, channelLogin)
         val anonymousHeaders = if (anonymousFirst) gqlHeaders.filterNot { it.key == C.HEADER_TOKEN } else gqlHeaders
         val accessToken = loadStreamPlaybackAccessToken(context, networkLibrary, anonymousHeaders, channelLogin, platform, playerType, proxyPlaybackAccessToken, proxyHost, proxyPort, proxyUser, proxyPassword, proxyTimeout, enableIntegrity).let { token ->
             if (anonymousFirst && token.second?.contains("\"forbidden\":true") == true) {

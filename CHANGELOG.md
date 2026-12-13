@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0
+
+- Mini player próprio no celular, no canto inferior direito, com arrasto para baixo.
+- Chat sobre o vídeo (esquerda ou direita).
+- Anúncios liberados por canal.
+- Tela "Novidades" no Perfil.
+- Nome do app na tela de instalação.
+
 ## 1.1.2
 
 - Removidos restos da marca antiga.
