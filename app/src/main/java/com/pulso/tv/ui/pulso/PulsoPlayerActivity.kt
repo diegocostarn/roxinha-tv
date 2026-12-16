@@ -764,7 +764,7 @@ class PulsoPlayerActivity : PulsoActivity() {
                 val view = content()
                 val innerWidth = view.width - view.paddingLeft - view.paddingRight
                 val innerHeight = view.height - view.paddingTop - view.paddingBottom
-                dragArmed = menu == null && canMinimize() &&
+                dragArmed = menu == null && canMinimize() && !PulsoLiveAlert.isOver(event) &&
                     event.x - view.paddingLeft < videoWidth(innerWidth) &&
                     event.y - view.paddingTop in 0f..videoHeight(innerWidth, innerHeight)
             }

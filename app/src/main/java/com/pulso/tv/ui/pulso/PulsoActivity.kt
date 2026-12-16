@@ -42,20 +42,24 @@ open class PulsoActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         PulsoMini.onScreenStarted()
+        PulsoLiveAlert.onScreenStarted(this)
     }
 
     override fun onResume() {
         super.onResume()
         if (this !is PulsoPlayerActivity) PulsoMini.show(this, miniPlayerGap)
+        PulsoLiveAlert.attach(this)
     }
 
     override fun onPause() {
+        PulsoLiveAlert.detach(this)
         PulsoMini.hide(this)
         super.onPause()
     }
 
     override fun onStop() {
         PulsoMini.onScreenStopped()
+        PulsoLiveAlert.onScreenStopped()
         super.onStop()
     }
 

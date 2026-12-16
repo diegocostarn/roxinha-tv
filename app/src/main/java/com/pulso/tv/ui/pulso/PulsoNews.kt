@@ -42,6 +42,17 @@ private class News(val version: String, val pt: List<String>, val en: List<Strin
 
 private val NEWS = listOf(
     News(
+        "1.4.0",
+        pt = listOf(
+            "Aviso no topo da tela quando um canal que você segue entra ao vivo, inclusive enquanto você assiste a outro. Toque para abrir, ou deslize para cima para dispensar.",
+            "Som próprio junto com o cartão, com 3 opções (Gota, Sino e Triplo). Funciona também na TV. Tudo em Configurações → Avisos.",
+        ),
+        en = listOf(
+            "A card at the top of the screen when a channel you follow goes live, even while you watch another one. Tap to open it, or swipe up to dismiss.",
+            "The app's own sound plays with the card, with 3 choices (Drop, Bell and Triple). It also works on TV. All in Settings → Notices.",
+        ),
+    ),
+    News(
         "1.3.0",
         pt = listOf(
             "O botão de chat alterna entre sem chat, ao lado do vídeo, sobre o vídeo à esquerda e à direita.",

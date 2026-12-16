@@ -83,6 +83,9 @@ class PulsoSettingsActivity : PulsoActivity() {
         var emotes by remember { mutableStateOf(prefs.getBoolean(C.CHAT_ENABLE_STV, true)) }
         var chatOnOpen by remember { mutableStateOf(prefs.getBoolean(PREF_CHAT_ON_OPEN, true)) }
         var preview by remember { mutableStateOf(prefs.getBoolean(PREF_PREVIEW, true)) }
+        var liveAlert by remember { mutableStateOf(prefs.getBoolean(PREF_LIVE_ALERT, true)) }
+        var liveSound by remember { mutableStateOf(prefs.getBoolean(PREF_LIVE_SOUND, true)) }
+        var soundKind by remember { mutableStateOf(PulsoLiveAlert.soundKind(this@PulsoSettingsActivity)) }
         var adblock by remember { mutableStateOf(prefs.getBoolean(PREF_ADBLOCK, true)) }
 
         val qualityLabel = qualities.firstOrNull { it.value == quality }?.label ?: quality
@@ -119,6 +122,22 @@ class PulsoSettingsActivity : PulsoActivity() {
                         .putBoolean(C.PLAYER_USE_VIDEO_SWAP, adblock)
                         .putBoolean(C.PLAYER_HIDE_ADS, adblock)
                         .apply()
+                }
+
+                SectionTitle("Avisos")
+                SettingRow("Avisar quando um canal entrar ao vivo", onOff(liveAlert), on = liveAlert) {
+                    liveAlert = !liveAlert
+                    prefs.edit().putBoolean(PREF_LIVE_ALERT, liveAlert).apply()
+                }
+                SettingRow("Som do aviso", onOff(liveSound), on = liveSound) {
+                    liveSound = !liveSound
+                    prefs.edit().putBoolean(PREF_LIVE_SOUND, liveSound).apply()
+                    if (liveSound) PulsoLiveAlert.play(this@PulsoSettingsActivity, soundKind)
+                }
+                SettingRow("Tipo de som", PulsoLiveAlert.SOUNDS[soundKind].first) {
+                    soundKind = (soundKind + 1) % PulsoLiveAlert.SOUNDS.size
+                    prefs.edit().putInt(PREF_LIVE_SOUND_KIND, soundKind).apply()
+                    PulsoLiveAlert.play(this@PulsoSettingsActivity, soundKind) // the viewer hears the one just picked
                 }
 
                 SectionTitle("Chat")
@@ -203,6 +222,9 @@ class PulsoSettingsActivity : PulsoActivity() {
         const val PREF_CHAT_TIME = "pulso_chat_time"         // seconds the chat over the video stays; 0 = always
         const val PREF_CHAT_ON_OPEN = "pulso_chat_on_open"   // player opens with the chat visible (and connected)
         const val PREF_PREVIEW = "pulso_preview"             // live preview while a stream card has the focus
+        const val PREF_LIVE_ALERT = "pulso_live_alert"       // card at the top when a followed channel goes live
+        const val PREF_LIVE_SOUND = "pulso_live_sound"       // sound with the card
+        const val PREF_LIVE_SOUND_KIND = "pulso_live_sound_kind" // which of the three sounds
         const val PREF_ADBLOCK = "pulso_adblock"             // anonymous token first + video swap + hide ads
     }
 }

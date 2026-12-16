@@ -43,8 +43,8 @@ android {
         applicationId = "com.roxinha.tv"
         minSdk = 28 // Android 9+: the system TLS is enough, no bundled Conscrypt
         targetSdk = 37
-        versionCode = 141
-        versionName = "1.3.0"
+        versionCode = 142
+        versionName = "1.4.0"
         // "dono/repositorio" dos Releases consultados pelo atualizador; vazio desliga a checagem
         buildConfigField("String", "GITHUB_REPO", "\"${(findProperty("pulso.githubRepo") as String?).orEmpty()}\"")
     }

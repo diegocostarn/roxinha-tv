@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.0
+
+- Aviso dentro do app, no topo da tela, quando um canal que você segue entra ao vivo, inclusive durante outra live, com som próprio, 3 opções (Configurações → Avisos, os dois podem ser desligados).
+
 ## 1.3.0
 
 - Botão de chat alterna entre sem chat, ao lado, sobre o vídeo à esquerda e à direita.
